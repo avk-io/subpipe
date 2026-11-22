@@ -1,3 +1,9 @@
 /target/
 /output/*
 !/output/.gitkeep
+*.wav
+*.mp4
+*.mov
+*.srt
+*.jpg
+*.json

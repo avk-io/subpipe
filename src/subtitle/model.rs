@@ -1,3 +1,4 @@
+#[derive(Clone,Debug)]
 pub struct Subtitle {
     pub index: u32,
     pub start: u64,
