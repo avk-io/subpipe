@@ -8,7 +8,6 @@ impl PlaybackClock {
             position_ms: 0,
         }
     }
-
     pub fn advance(&mut self, delta_ms: u64) {
         self.position_ms += delta_ms;
     }

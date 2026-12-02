@@ -1,4 +1,3 @@
-
 mod playback;
 mod subtitle;
 mod media;
@@ -20,7 +19,14 @@ fn call_tool(
     audio_path: &str,
     output_path: &str,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    let output = Command::new("../whisper.cpp/build/bin/whisper-cli")
+    let whisper_cli = std::env::var("WHISPER_CLI")
+        .unwrap_or_else(|_| "../whisper.cpp/build/bin/whisper-cli".to_string());
+
+    let model_path = std::env::var("WHISPER_MODEL")
+        .unwrap_or_else(|_| "../whisper.cpp/models/ggml-small-en.bin".to_string())
+        .to_string();
+
+    let output = Command::new(whisper_cli)
         .arg("-f")
         .arg(audio_path)
         .arg("-osrt")
@@ -30,18 +36,19 @@ fn call_tool(
         .arg("small.en")
         .arg("-ojf")
         .arg("-m")
-        .arg("../whisper.cpp/models/ggml-small.en.bin")
+        .arg(model_path)
         .output()?;
 
     if output.status.success() {
         Ok(())
     } else {
-        Err("Whisper transcription failed".into())
+        Err(format!("Whisper failed (exit code: {:?})", output.status).into())
     }
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let input = "/home/caliz/Documents/test-60s.mp4";
+    let args: Vec<String> = std::env::args().collect();
+    let input = args.get(1).map(|s| s.as_str()).unwrap_or("/home/caliz/Documents/test-60s.mp4");
     let duration = movie_duration(input)?;
 
     let chunks = generate_chunks(
