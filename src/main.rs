@@ -48,7 +48,14 @@ fn call_tool(
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
-    let input = args.get(1).map(|s| s.as_str()).unwrap_or("/home/caliz/Documents/test-60s.mp4");
+    let mpv_mode = args.contains(&"--mpv".to_string());
+    let input = args
+        .iter()
+        .skip(1)
+        .skip_while(|a| *a == "--mpv")
+        .next()
+        .map(|s| s.as_str())
+        .unwrap_or("/home/caliz/Documents/test-60s.mp4");
     let duration = movie_duration(input)?;
 
     let chunks = generate_chunks(
@@ -113,6 +120,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
 
             let combined_srt = generate_srt(&all_subtitles);
+
+            for sub in &all_subtitles {
+                let start_ms = sub.start;
+                let end_ms = sub.end;
+                let text = &sub.text;
+
+                println!("{}:{:02}:{:02},{:03} --> {:02}:{:02},{:03} {}",
+                        sub.index,
+                        start_ms / 60000, (start_ms %60000) / 60000,start_ms %60000,
+                        end_ms / 60000, (end_ms%60000) / 60000,end_ms%60000,
+                        text
+                    );
+            }
             fs::write("output/combined_srt", combined_srt)?;
 
             println!("Background transcription completed.");
@@ -157,10 +177,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::thread::sleep(std::time::Duration::from_secs(1));
     }
 
+    // V2: Live status reporting
+    println!("\n--- Live Status ---");
+    println!("Transcribed until: {}ms", playback_progress.load(Ordering::Relaxed));
+    let pos = simulator.position();
+    println!("Playback position: {}ms", pos);
+    if playback_progress.load(Ordering::Relaxed) > pos {
+        println!("LOOKAHEAD: {}ms of subtitles ahead", playback_progress.load(Ordering::Relaxed) - pos);
+    } else {
+        println!("Keeping up with playback");
+    }
+
     match transcription_handle.join(){
         Ok(Ok(()))=>println!("transcription thread finished successfully."),
         Ok(Err(e))=>return Err(e.to_string().into()),
         Err(_) => return Err("transcription thread panicked".into()),
     }
+
+    if mpv_mode {
+        println!("\n--- MPV Integration ---");
+        println!("SRT written to: output/partial_srt");
+        println!("Run: mpv your-video.mp4 --sub output/partial_srt");
+        println!("---");
+    }
     Ok(())
 }
+
